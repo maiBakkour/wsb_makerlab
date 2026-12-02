@@ -1,0 +1,54 @@
+# The whole Maker Lab on one machine: Postgres, the API and the site.
+#   cp backend/.env.example backend/.env   (set JWT_SECRET, SEED_OWNER_*, CORS_ORIGINS)
+#   docker compose up -d --build
+# Behind a reverse proxy in production: send /api/* to `backend`, the rest to `frontend`,
+# and set SITE_ORIGIN to the public address.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: makerlab
+      POSTGRES_USER: makerlab
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-makerlab}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U makerlab -d makerlab"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: ./backend/.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://makerlab:${DB_PASSWORD:-makerlab}@db:5432/makerlab
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      # Where the browser and the server-side render reach the API.
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:4000/api}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://swbai.com}
+      ORIGIN: ${SITE_ORIGIN:-http://localhost:5175}
+    depends_on:
+      - backend
+    ports:
+      - "5175:3000"
+
+volumes:
+  db-data:
+  uploads:

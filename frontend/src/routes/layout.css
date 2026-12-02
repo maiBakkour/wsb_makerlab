@@ -1,0 +1,284 @@
+@import 'tailwindcss';
+@import './fonts.css';
+
+/* ---------------------------------------------------------------------------
+   Maker Lab projects, on the SWB AI design system.
+
+   The @theme block below is copied from the SWB AI website
+   (frontend_website/src/routes/layout.css) value for value, so the two sites
+   are one brand: graphite fills, a silver accent for links and the active tab,
+   paper and white surfaces, the one glowing blue line from the logo, and the
+   four meaning-only colours (danger, warn, success, gold).
+
+   If SWB AI retunes a colour, change it there and copy it here. Do not add
+   colours of our own: a status, a tab and a link are all said with these.
+--------------------------------------------------------------------------- */
+@theme {
+	--color-graphite: #1c1c1e;
+	--color-slate: #2a2a2e;
+	--color-paper: #f2f2f4;
+	--color-surface: #ffffff;
+	--color-ink: #1c1c1e;
+	--color-muted: #6c6c72;
+	--color-line: #e3e3e7;
+
+	--color-danger: #dc2626;
+	--color-warn: #b45b0a;
+	--color-success: #13884a;
+	--color-gold: #8d660d;
+
+	--color-signal: #1c1c1e;
+	--color-signal-deep: #000000;
+	--color-accent: #626873;
+	--color-accent-deep: #4a4f59;
+	--color-sky: #eff0f1;
+	--color-sky-line: #d9dbdf;
+	--color-glow: #0b5fff;
+
+	--font-display: 'Source Serif 4', ui-serif, Georgia, 'Times New Roman', serif;
+	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+	--font-arabic: 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+	--font-arabic-display: 'Cairo', 'Tajawal', 'Segoe UI', Tahoma, sans-serif;
+	--font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', monospace;
+}
+
+:root {
+	color-scheme: light;
+	--color-page: #ffffff;
+	--shell-max: 1400px;
+	--surface-scrim: rgba(255, 255, 255, 0.88);
+
+	--ctl-sm: 2rem;
+	--ctl: 2.25rem;
+	--ctl-md: 2.5rem;
+	--ctl-lg: 3rem;
+
+	--header-h: 3.5rem;
+	--header-h-lg: 4rem;
+	--tabs-h: 3rem;
+
+	--glow-near: 0 0 4.6px rgba(11, 95, 255, 0.3);
+	--glow-far: 0 0 12px rgba(11, 95, 255, 0.15);
+	--color-on-signal: #ffffff;
+}
+
+@media (min-width: 64rem) {
+	:root {
+		--header-h: var(--header-h-lg);
+	}
+}
+
+/* Bands that are dark: the fill turns white with graphite on it. Same as SWB. */
+.bg-graphite {
+	--color-signal: #ffffff;
+	--color-signal-deep: #e6e6ea;
+	--color-on-signal: #1c1c1e;
+}
+
+/* Arabic headings in Cairo, as on SWB AI. Unlayered so it beats the utility. */
+[lang='ar'] .font-display {
+	font-family: var(--font-arabic-display);
+	font-weight: 700;
+}
+
+@layer base {
+	html {
+		-webkit-text-size-adjust: 100%;
+		scroll-padding-top: calc(var(--header-h) + var(--tabs-h) + 1rem);
+	}
+
+	body {
+		font-family: var(--font-sans);
+		line-height: 1.6;
+		color: var(--color-ink);
+		background: var(--color-page);
+	}
+
+	[lang='ar'] body {
+		font-family: var(--font-arabic);
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--color-accent);
+		outline-offset: 2px;
+		border-radius: 2px;
+	}
+
+	::selection {
+		background: color-mix(in oklab, var(--color-glow) 18%, transparent);
+	}
+
+	summary {
+		cursor: pointer;
+		list-style: none;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+}
+
+@layer components {
+	/* Buttons, exactly SWB's two. */
+	.btn-primary,
+	.btn-ghost {
+		@apply inline-flex items-center justify-center gap-2 rounded-lg px-5 text-sm font-medium transition-colors disabled:opacity-40;
+		height: var(--ctl-md);
+		line-height: 1;
+		white-space: nowrap;
+		touch-action: manipulation;
+	}
+	.btn-primary {
+		@apply bg-signal hover:bg-signal-deep;
+		color: var(--color-on-signal);
+	}
+	.btn-ghost {
+		@apply border border-line bg-surface text-ink hover:border-ink;
+	}
+	.btn-sm {
+		height: var(--ctl-sm);
+		padding-inline: 0.75rem;
+		font-size: 0.8125rem;
+	}
+
+	/* A plain text link in the accent. */
+	.link {
+		@apply font-medium text-accent underline decoration-line underline-offset-4 transition-colors hover:text-ink hover:decoration-ink;
+	}
+
+	/* The card every block sits in. */
+	.card {
+		@apply rounded-2xl border border-line bg-surface;
+	}
+
+	/* Section title inside a tab. */
+	.h-section {
+		@apply font-display text-xl font-semibold text-ink sm:text-2xl;
+	}
+
+	/* Small uppercase-style label above a value. */
+	.label {
+		@apply text-xs font-medium text-muted;
+	}
+
+	/* Filter chips: one row, one pressed. */
+	.chip {
+		@apply inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-sm text-muted transition-colors hover:border-ink hover:text-ink;
+	}
+	.chip[aria-pressed='true'],
+	.chip[aria-current='true'] {
+		@apply border-ink bg-ink text-white;
+	}
+
+	/* Segmented switch, as on SWB AI: every segment the same width. */
+	.seg {
+		display: inline-grid;
+		grid-auto-flow: column;
+		grid-auto-columns: 1fr;
+		align-items: stretch;
+		flex: none;
+		width: var(--seg-w, auto);
+		height: var(--seg-h, var(--ctl));
+		padding: 2px;
+		border-width: 1px;
+		border-radius: 0.5rem;
+	}
+	.seg > * {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.375rem;
+		min-width: 0;
+		padding-inline: 0.25rem;
+		border-radius: 0.375rem;
+		white-space: nowrap;
+		transition: background-color 0.15s, color 0.15s;
+	}
+
+	/* Numbers, part numbers, versions: always LTR, always mono. */
+	.tech {
+		font-family: var(--font-mono);
+		font-variant-numeric: tabular-nums;
+		letter-spacing: -0.01em;
+		direction: ltr;
+		unicode-bidi: isolate;
+	}
+
+	.accent-rule {
+		display: block;
+		width: 2.5rem;
+		height: 3px;
+		border-radius: 999px;
+		background: var(--color-signal);
+	}
+}
+
+/* The tiny glowing blue line from the logo, SWB's signature. */
+.glow-line {
+	display: block;
+	height: 1px;
+	border-radius: 2px;
+	background: linear-gradient(90deg, transparent, var(--color-glow) 14%, var(--color-glow) 86%, transparent);
+	box-shadow: var(--glow-near), var(--glow-far);
+	pointer-events: none;
+}
+
+.glow-focus:focus-within {
+	border-color: var(--color-glow);
+	box-shadow: var(--glow-near), var(--glow-far);
+}
+
+/* Faint engineering grid, masked toward the edges. */
+.grid-field {
+	background-image:
+		linear-gradient(to right, rgba(28, 28, 30, 0.06) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(28, 28, 30, 0.06) 1px, transparent 1px);
+	background-size: 56px 56px;
+	mask-image: radial-gradient(ellipse 75% 65% at 50% 45%, #000 35%, transparent 78%);
+}
+.grid-field-dark {
+	background-image:
+		linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+		linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+	background-size: 56px 56px;
+	mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, #000 30%, transparent 80%);
+}
+
+@keyframes drift-b {
+	0%, 100% { transform: translate(0, 0) scale(1); }
+	50% { transform: translate(-7%, 6%) scale(1.12); }
+}
+.orb {
+	position: absolute;
+	border-radius: 9999px;
+	filter: blur(64px);
+	animation: drift-b 28s ease-in-out infinite;
+}
+
+/* An item a link just jumped to. */
+@keyframes flash {
+	0% { box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-glow) 35%, transparent); }
+	100% { box-shadow: 0 0 0 3px transparent; }
+}
+.is-focused {
+	animation: flash 2.2s ease-out;
+	border-color: var(--color-glow) !important;
+}
+
+/* Hide the scrollbar on the tab row; it still scrolls by touch. */
+.no-bar {
+	scrollbar-width: none;
+}
+.no-bar::-webkit-scrollbar {
+	display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
+}
