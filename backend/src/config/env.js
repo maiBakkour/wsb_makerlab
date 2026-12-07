@@ -32,7 +32,9 @@ export const env = {
 
 	jwt: {
 		secret: credential('JWT_SECRET', 'dev-only-insecure-secret-change-me'),
-		accessTtl: process.env.JWT_ACCESS_TTL ?? '12h'
+		accessTtl: process.env.JWT_ACCESS_TTL ?? '12h',
+		// Site accounts stay signed in longer, as on the SWB AI site.
+		customerTtl: process.env.JWT_CUSTOMER_TTL ?? '30d'
 	},
 
 	corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:5175')

@@ -62,6 +62,9 @@ export function itemHref(slug: string, reg: Record<string, RegItem>, id: string)
 
 export const projectHref = (slug: string) => inPage(resolve('/projects/[slug]/[[tab]]', { slug }));
 export const homeHref = () => inPage(resolve('/'));
+export const projectsHref = () => inPage(resolve('/projects'));
+export const communityHref = (section = '') =>
+	inPage(resolve('/community')) + (section ? `?s=${section}` : '');
 
 /**
  * The query of the current page. On the server/path router it is the URL's own
@@ -73,3 +76,8 @@ export function query(url: URL): URLSearchParams {
 	const i = url.hash.indexOf('?');
 	return new URLSearchParams(i >= 0 ? url.hash.slice(i + 1) : '');
 }
+
+export const loginHref = (next = '') =>
+	inPage(resolve('/account/login')) + (next ? `?next=${encodeURIComponent(next)}` : '');
+export const profileHref = () => inPage(resolve('/profile'));
+export const cardHref = () => inPage(resolve('/community/card'));

@@ -189,3 +189,45 @@ CREATE TRIGGER lab_contributions_set_updated_at BEFORE UPDATE ON lab_contributio
 -- `lab_projects.updated_at` is deliberately NOT a trigger: it is the date the
 -- site shows as "last updated", so the API moves it when content changes
 -- (an item, a file, an accepted contribution), not on every flag flip.
+
+-- ===========================================================================
+-- Site accounts and the Bassma card
+-- ===========================================================================
+-- The community is for members, and a member is an SWB AI site account: the
+-- same `customers` table, the same columns, the same tokens as the SWB AI
+-- backend. On that server this statement finds the table already there and
+-- does nothing; standing alone, it creates the part of it this app uses.
+CREATE TABLE IF NOT EXISTS customers (
+  id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email             TEXT NOT NULL,
+  password_hash     TEXT NOT NULL,
+  full_name         TEXT NOT NULL,
+  whatsapp          TEXT NOT NULL,
+  email_verified_at TIMESTAMPTZ,
+  is_active         BOOLEAN NOT NULL DEFAULT TRUE,
+  blocked_reason    TEXT,
+  last_login_at     TIMESTAMPTZ,
+  last_seen_at      TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS customers_email_lower_key ON customers (lower(email));
+
+-- One Bassma card per member, replaced when they take the survey again.
+--   answers  the survey's raw answers, the data the card is drawn from
+--   html/css the card exactly as the survey drew it, shown on the profile
+CREATE TABLE IF NOT EXISTS lab_cards (
+  customer_id  UUID PRIMARY KEY REFERENCES customers(id) ON DELETE CASCADE,
+  arch         TEXT NOT NULL,
+  answers      JSONB NOT NULL DEFAULT '{}'::jsonb,
+  card_html    TEXT NOT NULL,
+  card_css     TEXT NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+DROP TRIGGER IF EXISTS lab_cards_set_updated_at ON lab_cards;
+CREATE TRIGGER lab_cards_set_updated_at BEFORE UPDATE ON lab_cards
+  FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+-- Who sent a contribution, now that sending one needs an account.
+ALTER TABLE lab_contributions ADD COLUMN IF NOT EXISTS customer_id UUID REFERENCES customers(id) ON DELETE SET NULL;

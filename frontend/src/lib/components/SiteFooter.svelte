@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { homeHref } from '$lib/links';
+	import { communityHref, projectsHref } from '$lib/links';
 	import { SITE_URL } from '$source';
 	import Wordmark from './Wordmark.svelte';
 </script>
@@ -17,7 +17,8 @@
 			</p>
 		</div>
 		<nav class="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="روابط التذييل">
-			<a href={homeHref()} class="hover:text-white">المشاريع</a>
+			<a href={communityHref()} class="hover:text-white">المجتمع</a>
+			<a href={projectsHref()} class="hover:text-white">المشاريع</a>
 			<a href="{SITE_URL}/" class="hover:text-white" rel="noopener">SWB AI</a>
 		</nav>
 	</div>

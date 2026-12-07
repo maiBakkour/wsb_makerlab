@@ -9,7 +9,7 @@ import { env } from '../config/env.js';
 import { query, withTransaction } from '../db/pool.js';
 import { validate } from '../middleware/validate.js';
 import { rateLimit } from '../middleware/rateLimit.js';
-import { requireAuth, requireRole, requireRoleOrService } from '../middleware/auth.js';
+import { requireAuth, requireRole, requireRoleOrService, requireCustomer } from '../middleware/auth.js';
 import { ApiError, asyncHandler } from '../utils/ApiError.js';
 import { zipFiles } from '../services/zipArchive.js';
 
@@ -20,7 +20,7 @@ import { zipFiles } from '../services/zipArchive.js';
  *            GET  /:slug                    one project, every tab's content
  *            GET  /:slug/files/:key         one uploaded file, as an attachment
  *            GET  /:slug/bundle.zip         every uploaded file, as one archive
- *            POST /:slug/contributions      a visitor's contribution (rate limited)
+ *            POST /:slug/contributions      a member's contribution (site account, rate limited)
  *
  *   staff    /admin/…                       editor (or the `lab` service role);
  *                                           deleting a project needs admin
@@ -834,6 +834,7 @@ const contributionLimiter = rateLimit({
 /** POST /api/lab/projects/:slug/contributions */
 labProjectsRouter.post(
 	'/:slug/contributions',
+	requireCustomer,
 	contributionLimiter,
 	validate(contributionSchema),
 	asyncHandler(async (req, res) => {
@@ -849,9 +850,9 @@ labProjectsRouter.post(
 			if (!rowCount) throw ApiError.badRequest('That item is not part of this project');
 		}
 		const { rows } = await query(
-			`INSERT INTO lab_contributions (project_id, kind, item_key, title, body, contact_name)
-			 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, status`,
-			[p.id, b.kind, b.item || null, b.title, b.body, b.name?.trim() || null]
+			`INSERT INTO lab_contributions (project_id, kind, item_key, title, body, contact_name, customer_id)
+			 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, status`,
+			[p.id, b.kind, b.item || null, b.title, b.body, b.name?.trim() || req.customer.fullName, req.customer.id]
 		);
 		res.status(201).json(rows[0]);
 	})

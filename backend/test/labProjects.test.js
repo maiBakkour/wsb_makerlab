@@ -29,13 +29,14 @@ try {
 }
 
 const { app } = reachable ? await import('../src/app.js') : { app: null };
-const { signAccessToken } = await import('../src/middleware/auth.js');
+const { signAccessToken, signCustomerToken } = await import('../src/middleware/auth.js');
 const { clearRateLimit } = await import('../src/middleware/rateLimit.js');
 
 let server;
 let origin;
 const tokens = {};
 const createdUsers = [];
+const createdCustomers = [];
 const SLUG = `t-${randomUUID().slice(0, 8)}`;
 const DRAFT = `${SLUG}-draft`;
 
@@ -78,6 +79,13 @@ before(async () => {
 	await new Promise((resolve) => server.once('listening', resolve));
 	origin = `http://127.0.0.1:${server.address().port}`;
 	tokens.viewer = await makeStaff('viewer');
+	const { rows: m } = await pool.query(
+		`INSERT INTO customers (email, password_hash, full_name, whatsapp, email_verified_at)
+		 VALUES ($1, 'x', 'Test member', '963900000000', now()) RETURNING id, email`,
+		[`member-${randomUUID()}@example.invalid`]
+	);
+	createdCustomers.push(m[0].id);
+	tokens.member = signCustomerToken(m[0]);
 	tokens.editor = await makeStaff('editor');
 	tokens.admin = await makeStaff('admin');
 
@@ -119,6 +127,7 @@ after(async () => {
 		await call('DELETE', `/lab/projects/admin/projects/${slug}`, { token: tokens.admin });
 	}
 	await pool.query('DELETE FROM users WHERE id = ANY($1)', [createdUsers]);
+	await pool.query('DELETE FROM customers WHERE id = ANY($1)', [createdCustomers]);
 	server?.close();
 	await pool.end();
 });
@@ -160,15 +169,13 @@ describe('contributions and review', { skip: !reachable }, () => {
 			{ kind: 'question', item: 'NOT A KEY', title: 'A fine title', body: 'Some words' }
 		];
 		for (const body of bad) {
-			const res = await call('POST', `/lab/projects/${SLUG}/contributions`, { body });
+			const res = await call('POST', `/lab/projects/${SLUG}/contributions`, { token: tokens.member, body });
 			assert.equal(res.status, 400, JSON.stringify(body));
 		}
-		const unknown = await call('POST', `/lab/projects/${SLUG}/contributions`, {
-			body: { kind: 'question', item: 'stage-99', title: 'A fine title', body: 'Some words' }
+		const unknown = await call('POST', `/lab/projects/${SLUG}/contributions`, { token: tokens.member, body: { kind: 'question', item: 'stage-99', title: 'A fine title', body: 'Some words' }
 		});
 		assert.equal(unknown.status, 400);
-		const draft = await call('POST', `/lab/projects/${DRAFT}/contributions`, {
-			body: { kind: 'question', title: 'A fine title', body: 'Some words' }
+		const draft = await call('POST', `/lab/projects/${DRAFT}/contributions`, { token: tokens.member, body: { kind: 'question', title: 'A fine title', body: 'Some words' }
 		});
 		assert.equal(draft.status, 404);
 	});
@@ -176,8 +183,7 @@ describe('contributions and review', { skip: !reachable }, () => {
 	it('swallows a honeypot submission without storing it', async () => {
 		fresh();
 		const before = (await pool.query('SELECT count(*)::int n FROM lab_contributions')).rows[0].n;
-		const res = await call('POST', `/lab/projects/${SLUG}/contributions`, {
-			body: { kind: 'question', title: 'Buy cheap things', body: 'spam spam', website: 'http://x' }
+		const res = await call('POST', `/lab/projects/${SLUG}/contributions`, { token: tokens.member, body: { kind: 'question', title: 'Buy cheap things', body: 'spam spam', website: 'http://x' }
 		});
 		assert.equal(res.status, 201);
 		const after = (await pool.query('SELECT count(*)::int n FROM lab_contributions')).rows[0].n;
@@ -186,8 +192,7 @@ describe('contributions and review', { skip: !reachable }, () => {
 
 	it('stores a contribution as new', async () => {
 		fresh();
-		const res = await call('POST', `/lab/projects/${SLUG}/contributions`, {
-			body: { kind: 'question', item: 'issue-1', title: 'Which capacitor?', body: 'What value works?', name: 'Rana' }
+		const res = await call('POST', `/lab/projects/${SLUG}/contributions`, { token: tokens.member, body: { kind: 'question', item: 'issue-1', title: 'Which capacitor?', body: 'What value works?', name: 'Rana' }
 		});
 		assert.equal(res.status, 201);
 		const body = await res.json();
@@ -311,5 +316,60 @@ describe('staff editing and files', { skip: !reachable }, () => {
 	it('deletes a project only as an admin', async () => {
 		const editor = await call('DELETE', `/lab/projects/admin/projects/${DRAFT}`, { token: tokens.editor });
 		assert.equal(editor.status, 403);
+	});
+});
+
+describe('site accounts and the Bassma card', { skip: !reachable }, () => {
+	const email = `card-${randomUUID()}@example.invalid`;
+	let token;
+	const card = { arch: 'المخطّط', answers: { name: 'مي' }, html: '<article class="card"><h3>مي</h3></article>', css: '.card{color:#fff}' };
+
+	it('a contribution needs a signed-in member', async () => {
+		fresh();
+		const res = await call('POST', `/lab/projects/${SLUG}/contributions`, {
+			body: { kind: 'question', title: 'سؤال بدون حساب', body: 'نص السؤال بدون حساب هنا' }
+		});
+		assert.equal(res.status, 401);
+	});
+
+	it('registers, signs in, and answers /me with the same shape as the SWB site', async () => {
+		clearRateLimit('customer-register');
+		const reg = await call('POST', '/customers/register', {
+			body: { fullName: 'مي تجربة', email, whatsapp: '+963 900 111 222', password: 'long-enough-1' }
+		});
+		assert.equal(reg.status, 201);
+		const r = await reg.json();
+		assert.ok(r.accessToken);
+		assert.equal(r.customer.whatsapp, '963900111222');
+		const { rows } = await pool.query('SELECT id FROM customers WHERE email = $1', [email]);
+		createdCustomers.push(rows[0].id);
+
+		assert.equal((await call('POST', '/customers/register', { body: { fullName: 'x y', email, whatsapp: '963900111222', password: 'long-enough-1' } })).status, 409);
+		assert.equal((await call('POST', '/customers/login', { body: { email, password: 'wrong-password' } })).status, 401);
+		const login = await call('POST', '/customers/login', { body: { email, password: 'long-enough-1' } });
+		assert.equal(login.status, 200);
+		token = (await login.json()).accessToken;
+		const me = await (await call('GET', '/customers/me', { token })).json();
+		assert.equal(me.customer.fullName, 'مي تجربة');
+	});
+
+	it('a staff token is not a member token, and the other way round', async () => {
+		assert.equal((await call('GET', '/customers/me', { token: tokens.admin })).status, 401);
+		assert.equal((await call('GET', '/lab/projects/admin/contributions', { token })).status, 401);
+	});
+
+	it('saves the card, returns it, replaces it, refuses active content', async () => {
+		assert.equal((await call('GET', '/lab/me/card')).status, 401);
+		assert.equal((await call('GET', '/lab/me/card', { token })).status, 404);
+		assert.equal((await call('PUT', '/lab/me/card', { token, body: card })).status, 200);
+		const got = await (await call('GET', '/lab/me/card', { token })).json();
+		assert.equal(got.card.arch, 'المخطّط');
+		assert.equal(got.card.answers.name, 'مي');
+		await call('PUT', '/lab/me/card', { token, body: { ...card, arch: 'المنفّذ' } });
+		assert.equal((await (await call('GET', '/lab/me/card', { token })).json()).card.arch, 'المنفّذ');
+		const bad = await call('PUT', '/lab/me/card', { token, body: { ...card, html: card.html + '<img src=x onerror=alert(1)>' } });
+		assert.equal(bad.status, 400);
+		assert.equal((await call('DELETE', '/lab/me/card', { token })).status, 204);
+		assert.equal((await call('GET', '/lab/me/card', { token })).status, 404);
 	});
 });

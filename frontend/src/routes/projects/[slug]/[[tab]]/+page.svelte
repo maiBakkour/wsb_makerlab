@@ -5,7 +5,7 @@
 	import { openContribute } from '$lib/contribute.svelte';
 	import { provideMembers } from '$lib/members';
 	import { PROJECT_STATUS, TABS, date } from '$lib/labels';
-	import { homeHref, query, registry, tabHref } from '$lib/links';
+	import { communityHref, projectsHref, query, registry, tabHref } from '$lib/links';
 	import Badge from '$lib/components/Badge.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import LabBadge from '$lib/components/LabBadge.svelte';
@@ -100,7 +100,9 @@
 <section class="bg-surface pt-5 pb-6 sm:pt-6">
 	<div class="mx-auto max-w-[var(--shell-max)] px-4 lg:px-8">
 		<nav class="flex items-center gap-1.5 text-sm text-muted" aria-label="مسار التنقل">
-			<a href={homeHref()} class="hover:text-ink">المشاريع</a>
+			<a href={communityHref()} class="hover:text-ink">المجتمع</a>
+			<Icon name="next" size={14} />
+			<a href={projectsHref()} class="hover:text-ink">المشاريع</a>
 			<Icon name="next" size={14} />
 			<span class="truncate text-ink">{p.name}</span>
 		</nav>
@@ -151,7 +153,7 @@
 	<div bind:this={tabsAnchor} aria-hidden="true"></div>
 	<nav
 		bind:this={tabsEl}
-		class="sticky top-[var(--header-h)] z-40 border-b border-line bg-surface/95 backdrop-blur transition-shadow {stuck
+		class="sticky top-[calc(var(--header-h)+2.75rem+1px)] z-40 border-b border-line bg-surface/95 backdrop-blur transition-shadow {stuck
 			? 'shadow-[0_6px_16px_-12px_rgba(28,28,30,0.35)]'
 			: ''}"
 		aria-label="أقسام المشروع"

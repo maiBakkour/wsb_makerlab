@@ -1,6 +1,7 @@
 import { env } from '$env/dynamic/public';
 import { error } from '@sveltejs/kit';
 import type { Project } from '$lib/types';
+import { session } from '$lib/session.svelte';
 import type { ContributionBody, ContributionResult, Fetch, ProjectData } from './types';
 
 /**
@@ -42,7 +43,7 @@ export const getProject = (f: Fetch, slug: string) =>
 export async function submitContribution(slug: string, body: ContributionBody): Promise<ContributionResult> {
 	const res = await fetch(`${API_BASE}/lab/projects/${encodeURIComponent(slug)}/contributions`, {
 		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
+		headers: { 'Content-Type': 'application/json', ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}) },
 		body: JSON.stringify({ ...body, item: body.item || null, name: body.name || null, website: '' })
 	});
 	if (!res.ok) {
